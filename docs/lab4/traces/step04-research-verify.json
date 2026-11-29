@@ -1,0 +1,45 @@
+{
+  "at": "2026-11-29T22:58:46.107Z",
+  "question": "Чому в node-cron підтримка @-псевдонімів (nicknames.ts) винесена в окремий крок конвертації до розбиття полів, як вона інтегрована з валідацією та інтерпретацією, і чому саме ця архітектура залишила вразливість пошуку в Object.prototype?",
+  "forkSha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+  "lanes": [
+    "history",
+    "blame",
+    "code-deps",
+    "tests"
+  ],
+  "fanOutWallMs": 2664,
+  "fanOutSpent": {
+    "calls": 4,
+    "input": 10959,
+    "output": 1266,
+    "unreported": 0,
+    "ms": 8468
+  },
+  "citesTotal": 6,
+  "citesUnverified": 0,
+  "verifierModel": "qwen3:4b",
+  "blocked": true,
+  "report": {
+    "results": [
+      {
+        "id": "R1",
+        "verdict": "fail",
+        "reason": "No hasOwnProperty check",
+        "evidence": "Line 13 uses NICKNAMES[key] without hasOwnProperty check"
+      },
+      {
+        "id": "R2",
+        "verdict": "pass",
+        "reason": "resolves nickname before splitting",
+        "evidence": "line 104: resolveNickname called before split"
+      },
+      {
+        "id": "R3",
+        "verdict": "pass",
+        "reason": "resolves nickname before validation",
+        "evidence": "239: const resolved = resolveNickname(pattern);"
+      }
+    ]
+  }
+}
