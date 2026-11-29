@@ -1,0 +1,29 @@
+{
+  "permission": {
+    "edit": { "*": "deny" },
+    "shell": {
+      "*": "deny",
+      "git log *": "allow",
+      "git blame *": "allow",
+      "git show *": "allow",
+      "grep *": "allow"
+    },
+    "webfetch": "deny",
+    "websearch": "deny",
+    "external_directory": "deny"
+  },
+  "agent": {
+    "research": {
+      "mode": "subagent",
+      "permission": {
+        "edit": { "*": "deny" },
+        "shell": {
+          "*": "deny",
+          "git log *": "allow",
+          "git blame *": "allow"
+        },
+        "task": { "*": "deny" }
+      }
+    }
+  }
+}

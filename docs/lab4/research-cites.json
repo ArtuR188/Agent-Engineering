@@ -1,0 +1,44 @@
+[
+  {
+    "id": "C1",
+    "sha": "6a6e14e43ab4ce5c21b52414a17e3e20311bd7bf",
+    "file": "src/pattern/conversion/nicknames.ts",
+    "line": 1,
+    "note": "Комміт додавання модуля nicknames.ts"
+  },
+  {
+    "id": "C2",
+    "sha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+    "file": "src/pattern/conversion/nicknames.ts",
+    "line": 13,
+    "note": "Небезпечний lookup NICKNAMES[key] ?? expression у звичайному обʼєкті"
+  },
+  {
+    "id": "C3",
+    "sha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+    "file": "src/pattern/conversion/index.ts",
+    "line": 104,
+    "note": "Виклик resolveNickname() на вході interpret() до розбиття полів"
+  },
+  {
+    "id": "C4",
+    "sha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+    "file": "src/pattern/validation/pattern-validation.ts",
+    "line": 239,
+    "note": "Виклик resolveNickname() у конвеєрі валідації"
+  },
+  {
+    "id": "C5",
+    "sha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+    "file": "src/pattern/validation/pattern-validation.ts",
+    "line": 302,
+    "note": "Повторний виклик resolveNickname() у деталізованій валідації"
+  },
+  {
+    "id": "C6",
+    "sha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+    "file": "src/pattern/conversion/nicknames.test.ts",
+    "line": 1,
+    "note": "Початковий набір тестів nicknames.test.ts (без перевірки Object.prototype)"
+  }
+]

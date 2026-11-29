@@ -53,3 +53,16 @@
 | Що зробив агент | Написав `src/multi/budget.ts`, `src/multi/orchestrator.ts`, `src/multi/multi.test.ts`, `scripts/lab4/run-multi-bench.ts` і звіт `docs/lab4/multi-agent.md` |
 | Де і чому я втрутився | 1) Діагностував 404 на `qwen3.5:4b` через порядок ESM-імпортів. 2) Після 20-хвилинного `HeadersTimeoutError` перевів Ollama на потоковий `/api/chat` і вікна коду ±2 рядки. 3) Перевірив `step03-multi.json` очима, знайшов прихований `Verifier JSON parse error` у `qwen3:4b` і виправив його через JSON Schema `format` (`7.9 с`, `Supported 0/1`). 4) Прибрав захардкоджений локальний шлях із `run-multi-bench.ts` |
 | Прийняті докази | `5/5` юніт-тестів `src/multi/multi.test.ts`, `typecheck` + `lint` + `npm test`, 3 JSON-траси в `docs/lab4/traces/step03-*.json`, `docs/lab4/multi-agent.md` |
+
+## Сесія 5 · 2026-11-30 (Крок 04 · памʼять JSONL, перевірка застарілості й глибоке дослідження форка)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | `Agent-Engineering` (гілка `lab4/step-04`) + read-only дослідження форка `ArtuR188/node-cron` (`244d65a`) |
+| Інструмент і модель | Gemini (`gemini-3.5-flash-lite` для 4 читальних смуг і звідника) + Ollama (`qwen3:4b` для верифікатора тверджень) |
+| Режим дозволів | Явні заборони у `docs/lab4/opencode-research.json` (`"edit": { "*": "deny" }`, `"external_directory": "deny"`) + перевірка канонічності шляху `resolveSafePath()` |
+| Ізоляція | Окрема гілка `lab4/step-04` у курсовому репозиторії; запис у `store.jsonl` виконує лише код `remember()`, модель користується лише інструментом пропозиції `createProposeMemoryTool` |
+| Задача | Реалізувати JSONL-памʼять зі схемою, детермінованими відмовами та перевіркою застарілості через `git log`, порівняти прогони без/з памʼяттю та виконати 4-смугове дослідження `nicknames.ts` із `scripts/cite-check.ts` |
+| Що зробив агент | Створив `src/memory/store.ts`, `src/memory/tool.ts`, `src/memory/memory.test.ts`, `scripts/cite-check.ts`, `scripts/lab4/run-memory-research.ts` та звіт `docs/lab4/memory.md` |
+| Де і чому я втрутився | 1) Виправив типізацію `ToolExecutionOptions` під `ai@7.0.173` і прибрав `answerPreview` із трас (`recordOutputs: false`). 2) Після `429 RESOURCE_EXHAUSTED` (`15 RPM`) додав `safeGenerateText` і паузу 25 с перед звідником. 3) Після обрізання JSON верифікатора на `num_predict: 160` підняв ліміт до `320`, розширив вікно витягу до 12 рядків і додав fail-closed `try/catch`. 4) Прогнав `scripts/cite-check.ts` окремо до верифікатора |
+| Прийняті докази | `6/6` юніт-тестів `src/memory/memory.test.ts`, `docs/lab4/memory/store.jsonl`, `docs/lab4/research-cites.json` (`6/6` підтверджено), `docs/lab4/traces/step04-*.json`, `docs/lab4/memory.md` |
