@@ -1,0 +1,67 @@
+{
+  "mode": "multi",
+  "status": "stopped_budget",
+  "stopReason": "budget_calls",
+  "findings": [],
+  "verifiedFindings": [],
+  "rejectedCount": 0,
+  "spans": [
+    {
+      "agent": "worker-1",
+      "role": "worker",
+      "modelId": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "status": "ok",
+      "inputTokens": 292,
+      "outputTokens": 14,
+      "costUsd": 0.0001226,
+      "durationMs": 695,
+      "note": "src/pattern/conversion/nicknames.ts: 0 findings"
+    },
+    {
+      "agent": "worker-2",
+      "role": "worker",
+      "modelId": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "status": "ok",
+      "inputTokens": 1084,
+      "outputTokens": 4,
+      "costUsd": 0.0003351999999999999,
+      "durationMs": 662,
+      "note": "src/pattern/conversion/range-conversion.ts: 0 findings"
+    },
+    {
+      "agent": "worker-3",
+      "role": "worker",
+      "modelId": "gemini-3.5-flash-lite",
+      "provider": "google",
+      "status": "stopped_budget",
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": 0,
+      "durationMs": 0,
+      "note": "Skipped src/pattern/conversion/asterisk-to-range-conversion.ts: budget_calls"
+    },
+    {
+      "agent": "verifier-fanin",
+      "role": "verifier",
+      "modelId": "qwen3:4b",
+      "provider": "ollama",
+      "status": "stopped_budget",
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "costUsd": 0,
+      "durationMs": 0,
+      "note": "Skipped fan-in verification: budget_calls"
+    }
+  ],
+  "totals": {
+    "calls": 2,
+    "inputTokens": 1376,
+    "outputTokens": 18,
+    "totalTokens": 1394,
+    "costUsd": 0.000458,
+    "wallMs": 695,
+    "stopReason": "budget_calls"
+  }
+}
