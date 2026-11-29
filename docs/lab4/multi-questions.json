@@ -1,0 +1,37 @@
+[
+  {
+    "id": "q1",
+    "moduleFile": "src/pattern/conversion/nicknames.ts",
+    "testFile": "src/pattern/conversion/nicknames.test.ts",
+    "question": "How does src/pattern/conversion/nicknames.ts resolve cron nicknames, what does git history say about it, and what do its unit tests cover?",
+    "expectedKeywords": ["resolveNickname", "@yearly", "@hourly"]
+  },
+  {
+    "id": "q2",
+    "moduleFile": "src/pattern/conversion/range-conversion.ts",
+    "testFile": "src/pattern/conversion/range-conversion.test.ts",
+    "question": "How does src/pattern/conversion/range-conversion.ts expand numeric ranges (including inverted ranges), what shows up in git history, and what do its tests assert?",
+    "expectedKeywords": ["convertRanges", "range", "span"]
+  },
+  {
+    "id": "q3",
+    "moduleFile": "src/pattern/conversion/asterisk-to-range-conversion.ts",
+    "testFile": "src/pattern/conversion/asterisk-to-range-conversion.test.ts",
+    "question": "How does src/pattern/conversion/asterisk-to-range-conversion.ts rewrite '*' tokens across fields, what does git history show, and how is it tested?",
+    "expectedKeywords": ["convertAsterisksToRanges", "0-59", "0-23"]
+  },
+  {
+    "id": "q4",
+    "moduleFile": "src/scheduler/plan-beat.ts",
+    "testFile": "src/scheduler/plan-beat.test.ts",
+    "question": "How does src/scheduler/plan-beat.ts decide between running, waiting, and marking missed slots, what does git log say, and what scenarios are covered in its tests?",
+    "expectedKeywords": ["planBeat", "missed", "tolerance"]
+  },
+  {
+    "id": "q5",
+    "moduleFile": "src/task-registry.ts",
+    "testFile": "src/task-registry.test.ts",
+    "question": "How does src/task-registry.ts store and clean up scheduled tasks, what appears in its git history, and what behaviors do its unit tests verify?",
+    "expectedKeywords": ["TaskRegistry", "destroy", "all"]
+  }
+]

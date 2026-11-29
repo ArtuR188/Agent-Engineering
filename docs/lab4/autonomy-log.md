@@ -40,3 +40,16 @@
 | Що зробив агент | Сформував тест `nicknames.prototype-safety.test.ts`, 1-рядковий патч `Object.prototype.hasOwnProperty.call(...)` та протокол відкоту |
 | Де і чому я втрутився | 1) Переглянув `git diff` рядок за рядком до тестів і вийшов із пейджера `git diff` вручну. 2) Зафіксував неочікуваний факт, що `toString`/`valueOf`/`hasOwnProperty` проходять через `.toLowerCase()`, а ламаються саме `constructor` і `__proto__`. 3) Перевірив `NEW_TEST_FILE_PRESENT_AFTER_REVERT=True`, зелену характеризацію (`17/17`) і червоний новий тест після `git revert` |
 | Прийняті докази | Коміти у форку `fdb6efe` -> `2ff5e0b` -> `d60e924`, повний `npm test` (`777/777`), `docs/lab4/change.md`, `docs/lab4/rollback.md`, `docs/lab4/opencode-change.json` |
+
+## Сесія 4 · 2026-11-30 (Крок 03 · мультиагентний оркестратор, бюджет і бенчмарк по `node-cron`)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | `Agent-Engineering` (гілка `lab4/step-03`, читання 3 файлів із форка `node-cron` у read-only режимі) |
+| Інструмент і модель | Gemini (`gemini-3.5-flash-lite` для воркерів і single-agent) + локальна Ollama (`qwen3:4b` для fan-in верифікатора) |
+| Режим дозволів | Read-only читання файлів форка `node-cron`, запис лише в `src/multi/`, `scripts/lab4/` і `docs/lab4/` в `Agent-Engineering` |
+| Ізоляція | Окрема гілка `lab4/step-03` від `main` (`1fbfd61`); форк `node-cron` не модифікувався |
+| Задача | Реалізувати спільний `BudgetTracker` і fan-out/fan-in оркестратор із верифікатором іншої родини моделей, довести зупинку по бюджету і порівняти 1 vs N агентів на реальних файлах `node-cron` |
+| Що зробив агент | Написав `src/multi/budget.ts`, `src/multi/orchestrator.ts`, `src/multi/multi.test.ts`, `scripts/lab4/run-multi-bench.ts` і звіт `docs/lab4/multi-agent.md` |
+| Де і чому я втрутився | 1) Діагностував 404 на `qwen3.5:4b` через порядок ESM-імпортів. 2) Після 20-хвилинного `HeadersTimeoutError` перевів Ollama на потоковий `/api/chat` і вікна коду ±2 рядки. 3) Перевірив `step03-multi.json` очима, знайшов прихований `Verifier JSON parse error` у `qwen3:4b` і виправив його через JSON Schema `format` (`7.9 с`, `Supported 0/1`). 4) Прибрав захардкоджений локальний шлях із `run-multi-bench.ts` |
+| Прийняті докази | `5/5` юніт-тестів `src/multi/multi.test.ts`, `typecheck` + `lint` + `npm test`, 3 JSON-траси в `docs/lab4/traces/step03-*.json`, `docs/lab4/multi-agent.md` |

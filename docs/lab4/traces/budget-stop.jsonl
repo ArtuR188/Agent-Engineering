@@ -1,0 +1,2 @@
+{"at":"2026-11-29T22:41:11.528Z","taskId":"q1-stop-turns","limit":"turn-budget","round":0,"spent":{"calls":0,"input":0,"output":0,"unreported":0,"ms":0}}
+{"at":"2026-11-29T22:41:13.161Z","taskId":"q1-stop-tokens","limit":"token-ceiling","round":0,"spent":{"calls":3,"input":1902,"output":648,"unreported":0,"ms":4345}}

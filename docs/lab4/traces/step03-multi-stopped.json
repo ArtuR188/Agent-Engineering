@@ -1,0 +1,41 @@
+{
+  "at": "2026-11-29T22:41:13.204Z",
+  "forkSha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+  "turnBudgetRun": {
+    "taskId": "q1-stop-turns",
+    "limitSet": {
+      "maxTurns": 2,
+      "branchesInRound": 3
+    },
+    "stop": "turn-budget",
+    "stoppedRound": 0,
+    "wallMs": 1,
+    "spent": {
+      "calls": 0,
+      "input": 0,
+      "output": 0,
+      "unreported": 0,
+      "ms": 0
+    },
+    "branchesReturned": 0
+  },
+  "tokenCeilingFanInRun": {
+    "taskId": "q1-stop-tokens",
+    "limitSet": {
+      "tokenCeiling": 500
+    },
+    "stop": "token-ceiling",
+    "stoppedRound": 0,
+    "wallMs": 1633,
+    "spent": {
+      "calls": 3,
+      "input": 1902,
+      "output": 648,
+      "unreported": 0,
+      "ms": 4345
+    },
+    "branchesReturned": 3,
+    "pipelineStatus": "stopped_budget",
+    "wrotePath": null
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "taskId": "q5",
+  "writtenAt": "2026-11-29T22:41:11.526Z",
+  "answer": "src/task-registry.ts stores scheduled tasks in a module-scoped Map collection and cleans them up automatically via a 'task:destroyed' event listener or through batch operations like killAll(), which was recently updated in commit 8ae9f06 to prevent double destruction. Its unit tests verify task addition and duplicate prevention, explicit or destruction-triggered removal (ensuring destroy is called exactly once), existence checks, retrieval of all tasks, and bulk termination via killAll.",
+  "claims": [
+    {
+      "id": "C1",
+      "statement": "Task storage and clean-up mechanisms utilize a module-scoped Map collection and event listeners that trigger removal upon task destruction.",
+      "evidence": "src/task-registry.ts, lines 3 and 13–15"
+    },
+    {
+      "id": "C2",
+      "statement": "Git history for src/task-registry.ts includes commit 8ae9f06 preventing double destroy on registry remove, commit d5d9834 fixing typos, and commit 0c5a91e exposing task retrieval methods.",
+      "evidence": "commits 8ae9f06, d5d9834, and 0c5a91e"
+    },
+    {
+      "id": "C3",
+      "statement": "Unit tests verify behavior such as preventing duplicate task registrations, removing tasks upon destruction, ensuring destroy is called exactly once on removal, and handling bulk operations with killAll.",
+      "evidence": "test file lines 18–24, 40–45, 75–89, and 91–102"
+    }
+  ],
+  "report": {
+    "results": [
+      {
+        "id": "C1",
+        "verdict": "pass",
+        "reason": "The branch excerpts directly support the claim by showing that the TaskRegistry uses a module-scoped Map (line 3) and event listeners that trigger removal upon task destruction (lines 13–15).",
+        "evidence": "src/task-registry.ts: Task Storage uses a shared module-scoped `Map<string, ScheduledTask>` (line 3); Auto-Cleanup on Destruction: registers a listener on task addition (`task.on('task:destroyed'`, lines 13–15) to invoke `this.remove(task)`."
+      },
+      {
+        "id": "C2",
+        "verdict": "pass",
+        "reason": "All cited commits are explicitly listed in the history lane with matching descriptions",
+        "evidence": "8ae9f06: fix: prevent double destroy on registry remove (#585)\nd5d9834: chore: fix internal typos (milisecond, convertion, registred) (#543)\n0c5a91e: Expose getTasks and getTask"
+      },
+      {
+        "id": "C3",
+        "verdict": "pass",
+        "reason": "The branch excerpts directly support the claim by showing test cases that verify duplicate task registration prevention, task removal on destruction, exact destroy calls, and bulk killAll operations as cited in the evidence lines.",
+        "evidence": "test file lines 18–24: 'does not add a task twice' (duplicate prevention); lines 40–45: 'removes a task when task is destroyed'; lines 75–89: 'calls destroy exactly once when remove is called'; lines 91–102: 'kills all tasks'"
+      }
+    ]
+  }
+}

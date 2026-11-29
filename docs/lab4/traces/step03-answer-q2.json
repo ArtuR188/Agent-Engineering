@@ -1,0 +1,44 @@
+{
+  "taskId": "q2",
+  "writtenAt": "2026-11-29T22:37:26.783Z",
+  "answer": "src/pattern/conversion/range-conversion.ts uses `expandRange` (lines 22–50) and a regex token matcher (`rangeRegEx` on lines 8 and 56) referencing `FIELD_BOUNDS` (lines 13–20) to expand numeric ranges and inverted ranges (wrapping through field edges). Git history shows commit a10ae53 fixed inverted ranges to expand with wrap-around instead of silently swapping. Its test suite asserts standard and comma-delimited ranges with optional steps, inverted range wrapping across various field boundaries (hours, minutes, days, months, weekdays), and edge cases like malformed multi-dash forms and non-positive steps.",
+  "claims": [
+    {
+      "id": "C1",
+      "statement": "Range expansion logic, regex token matching, and field bounds are implemented across lines 8 through 69 in src/pattern/conversion/range-conversion.ts.",
+      "evidence": "src/pattern/conversion/range-conversion.ts, lines 8–69"
+    },
+    {
+      "id": "C2",
+      "statement": "Commit a10ae53 fixed inverted ranges to expand with wrap-around instead of silently swapping.",
+      "evidence": "commit a10ae53"
+    },
+    {
+      "id": "C3",
+      "statement": "Tests assert standard/comma-delimited ranges with steps, inverted range wrapping across field boundaries (hours, minutes, days, months, weekdays), and edge cases like malformed inputs and non-positive steps.",
+      "evidence": "tests lines 4–91"
+    }
+  ],
+  "report": {
+    "results": [
+      {
+        "id": "C1",
+        "verdict": "pass",
+        "reason": "The branch excerpts directly support the claim by specifying exact line ranges for range expansion, regex token matching, and field bounds as cited in the evidence",
+        "evidence": "Key Logic - Range Matching: regex on lines 8 and 56; Key Logic - Range Expansion: expandRange (lines 22-50); FIELD_BOUNDS defined on lines 13-20; convertAllRanges spans lines 62-67"
+      },
+      {
+        "id": "C2",
+        "verdict": "pass",
+        "reason": "Commit a10ae53 explicitly states it fixed inverted ranges to expand with wrap-around instead of silently swapping, matching the claim exactly.",
+        "evidence": "Fixed inverted ranges to expand with wrap-around instead of silently swapping (#602)"
+      },
+      {
+        "id": "C3",
+        "verdict": "pass",
+        "reason": "Cited evidence (tests lines 4–91) directly matches the described test cases in the branch excerpts",
+        "evidence": "tests lines 4–91 cover standard/comma-delimited ranges with steps, inverted range wrapping across field boundaries (hours, minutes, days, months, weekdays), and edge cases like malformed inputs and non-positive steps as detailed in the 'tests' lane"
+      }
+    ]
+  }
+}
