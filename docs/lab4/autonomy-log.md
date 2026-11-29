@@ -27,3 +27,16 @@
 | Що зробив агент | Згенерував 7 характеризаційних тестів (включно з навмисним фіксуванням бага `'constructor'`), конфіг Stryker для 1 файла `nicknames.ts` та чернетки `characterization.md` і плану `rollback.md` |
 | Де і чому я втрутився | 1) Перевірив `npm run lint` — виявив помилку Windows (`./node_modules/.bin/eslint`) і прогнав `npx eslint ./src` (код 0). 2) Дочекався реального прогону Stryker (`419.5 с`, `12/12` killed) і перевірив `reports/mutation/mutation.json` очима. 3) Виніс звіт Stryker на гілку `lab4/reports` і закомітив план `rollback.md` ДО початку кроку 02 |
 | Прийняті докази | Коміт тестів `244d65a`, `git diff --stat da425dd`, `17/17` тестів Vitest, звіт Stryker `12/12 killed` (`e8f7e333e28b192ea1bad5f89bef2fe29662e0e9`), `docs/lab4/characterization.md`, розділ 1 `docs/lab4/rollback.md` |
+
+## Сесія 3 · 2026-11-29 (Крок 02 · обмежена зміна у worktree і виконаний відкот)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | форк `ArtuR188/node-cron` (`lab4/change` `2ff5e0b`, `lab4/rollback-drill` `d60e924`) + `Agent-Engineering` (гілка `lab4/step-02`) |
+| Інструмент і модель | Gemini + Vitest `4.1.11` + `tsc --noEmit` + `npx eslint ./src` |
+| Режим дозволів | Явні `deny`-правила (`docs/lab4/opencode-change.json`, `"*": "deny"` першим, запис лише в `nicknames.ts`), без обходу дозволів |
+| Ізоляція | Окремий `git worktree` (`..\lab4-change-tree`) від `244d65a`; після завершення worktree прибрано, основний checkout `main` лишився чистим (`status=[]`) |
+| Задача | Додати червоний тест на `Object.prototype` ключі окремим комітом, внести 1-рядковий фікс у `nicknames.ts`, виконати реальний `git revert` на `lab4/rollback-drill` і заповнити `change.md` та `rollback.md` |
+| Що зробив агент | Сформував тест `nicknames.prototype-safety.test.ts`, 1-рядковий патч `Object.prototype.hasOwnProperty.call(...)` та протокол відкоту |
+| Де і чому я втрутився | 1) Переглянув `git diff` рядок за рядком до тестів і вийшов із пейджера `git diff` вручну. 2) Зафіксував неочікуваний факт, що `toString`/`valueOf`/`hasOwnProperty` проходять через `.toLowerCase()`, а ламаються саме `constructor` і `__proto__`. 3) Перевірив `NEW_TEST_FILE_PRESENT_AFTER_REVERT=True`, зелену характеризацію (`17/17`) і червоний новий тест після `git revert` |
+| Прийняті докази | Коміти у форку `fdb6efe` -> `2ff5e0b` -> `d60e924`, повний `npm test` (`777/777`), `docs/lab4/change.md`, `docs/lab4/rollback.md`, `docs/lab4/opencode-change.json` |
