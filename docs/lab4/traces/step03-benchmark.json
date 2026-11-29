@@ -1,0 +1,174 @@
+{
+  "at": "2026-11-29T22:41:13.203Z",
+  "forkRepo": "https://github.com/ArtuR188/node-cron",
+  "forkSha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+  "workerModel": "gemini-3.5-flash-lite",
+  "verifierModel": "qwen3:4b",
+  "budget": {
+    "maxBranches": 3,
+    "maxTurns": 8,
+    "stepsPerBranch": 4,
+    "tokenCeiling": 25000,
+    "wallClockMs": 90000
+  },
+  "single": {
+    "questions": 5,
+    "medianWallMs": 1821,
+    "totalComputeMs": 8931,
+    "inputTokens": 13391,
+    "outputTokens": 1415,
+    "calls": 5,
+    "unreported": 0,
+    "passed": 4,
+    "rows": [
+      {
+        "id": "q1",
+        "wallMs": 1714,
+        "spent": {
+          "calls": 1,
+          "input": 1432,
+          "output": 247,
+          "unreported": 0,
+          "ms": 1714
+        },
+        "passed": true
+      },
+      {
+        "id": "q2",
+        "wallMs": 1849,
+        "spent": {
+          "calls": 1,
+          "input": 3602,
+          "output": 321,
+          "unreported": 0,
+          "ms": 1849
+        },
+        "passed": false
+      },
+      {
+        "id": "q3",
+        "wallMs": 1899,
+        "spent": {
+          "calls": 1,
+          "input": 1729,
+          "output": 317,
+          "unreported": 0,
+          "ms": 1899
+        },
+        "passed": true
+      },
+      {
+        "id": "q4",
+        "wallMs": 1821,
+        "spent": {
+          "calls": 1,
+          "input": 4371,
+          "output": 260,
+          "unreported": 0,
+          "ms": 1821
+        },
+        "passed": true
+      },
+      {
+        "id": "q5",
+        "wallMs": 1648,
+        "spent": {
+          "calls": 1,
+          "input": 2257,
+          "output": 270,
+          "unreported": 0,
+          "ms": 1648
+        },
+        "passed": true
+      }
+    ]
+  },
+  "multi": {
+    "questions": 5,
+    "medianWallMs": 75067,
+    "totalComputeMs": 394097,
+    "inputTokens": 31391,
+    "outputTokens": 7144,
+    "calls": 35,
+    "unreported": 0,
+    "passed": 2,
+    "written": 3,
+    "rows": [
+      {
+        "id": "q1",
+        "wallMs": 72456,
+        "spent": {
+          "calls": 7,
+          "input": 4349,
+          "output": 1298,
+          "unreported": 0,
+          "ms": 75022
+        },
+        "status": "blocked_verifier",
+        "passed": false,
+        "claims": 3,
+        "verdicts": "C1:unknown,C2:pass,C3:pass"
+      },
+      {
+        "id": "q2",
+        "wallMs": 82622,
+        "spent": {
+          "calls": 7,
+          "input": 8045,
+          "output": 1555,
+          "unreported": 0,
+          "ms": 85459
+        },
+        "status": "written",
+        "passed": false,
+        "claims": 3,
+        "verdicts": "C1:pass,C2:pass,C3:pass"
+      },
+      {
+        "id": "q3",
+        "wallMs": 81508,
+        "spent": {
+          "calls": 7,
+          "input": 5489,
+          "output": 1542,
+          "unreported": 0,
+          "ms": 84601
+        },
+        "status": "written",
+        "passed": true,
+        "claims": 3,
+        "verdicts": "C1:pass,C2:pass,C3:pass"
+      },
+      {
+        "id": "q4",
+        "wallMs": 68166,
+        "spent": {
+          "calls": 7,
+          "input": 7534,
+          "output": 1324,
+          "unreported": 0,
+          "ms": 70962
+        },
+        "status": "blocked_verifier",
+        "passed": false,
+        "claims": 3,
+        "verdicts": "C1:pass,C2:pass,C3:unknown"
+      },
+      {
+        "id": "q5",
+        "wallMs": 75067,
+        "spent": {
+          "calls": 7,
+          "input": 5974,
+          "output": 1425,
+          "unreported": 0,
+          "ms": 78053
+        },
+        "status": "written",
+        "passed": true,
+        "claims": 3,
+        "verdicts": "C1:pass,C2:pass,C3:pass"
+      }
+    ]
+  }
+}

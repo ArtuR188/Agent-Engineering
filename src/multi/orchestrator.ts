@@ -1,79 +1,59 @@
+import { performance } from 'node:perf_hooks';
 import { z } from 'zod';
-import type { ModelSpec } from '../models';
 import {
-  BudgetTracker,
-  type BudgetLimits,
-  type BudgetSnapshot,
-  type StopReason,
+  criterionVerdict,
+  isBlocked,
+  verifyReport,
+  type CriterionVerdict,
+  type VerifyReport,
+} from '../verify/schema';
+import {
+  add,
+  addLost,
+  tokensUsed,
+  type Budget,
+  type Spent,
+  type Usage,
 } from './budget';
+import type { BranchOut, Stop } from './fanout';
 
-export interface FileSnippet {
-  readonly path: string;
-  readonly content: string;
-}
-
-export const auditFindingSchema = z.object({
-  file: z.string().min(1),
-  line: z.number().int().min(1),
-  severity: z.enum(['high', 'medium', 'low']),
-  claim: z.string().min(1),
-  quote: z.string().min(1),
+export const claimSchema = z.object({
+  id: z.string().min(1),
+  statement: z.string().min(1),
+  evidence: z.string().min(1),
 });
 
-export type AuditFinding = z.infer<typeof auditFindingSchema>;
+export type SynthesisClaim = z.infer<typeof claimSchema>;
 
-const workerResponseSchema = z.object({
-  findings: z.array(auditFindingSchema),
+export const synthesisSchema = z.object({
+  answer: z.string().min(1),
+  claims: z.array(claimSchema).min(1).max(4),
 });
 
-const verifierItemSchema = z.object({
-  index: z.number().int().min(0),
-  supported: z.boolean(),
-  reason: z.string().min(1),
-});
+export type SynthesisDraft = z.infer<typeof synthesisSchema>;
 
-const verifierResponseSchema = z.object({
-  verdicts: z.array(verifierItemSchema),
-});
-
-export interface InvokeResult {
+export interface TextInvokeResult {
   readonly text: string;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
+  readonly usage: Usage;
 }
 
-export type ModelInvoker = (req: {
+export type TextInvoker = (req: {
   readonly system: string;
   readonly prompt: string;
-}) => Promise<InvokeResult>;
+  readonly functionId: string;
+}) => Promise<TextInvokeResult>;
 
-export interface BoundModel {
-  readonly spec: ModelSpec;
-  readonly invoke: ModelInvoker;
-}
-
-export interface AgentSpan {
-  readonly agent: string;
-  readonly role: 'single' | 'worker' | 'verifier';
-  readonly modelId: string;
-  readonly provider: string;
-  readonly status: 'ok' | 'stopped_budget' | 'error';
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly costUsd: number;
-  readonly durationMs: number;
-  readonly note: string;
-}
-
-export interface RunResult {
-  readonly mode: 'single' | 'multi';
-  readonly status: 'completed' | 'stopped_budget';
-  readonly stopReason: StopReason | null;
-  readonly findings: readonly AuditFinding[];
-  readonly verifiedFindings: readonly AuditFinding[];
-  readonly rejectedCount: number;
-  readonly spans: readonly AgentSpan[];
-  readonly totals: BudgetSnapshot;
+export interface PipelineResult {
+  readonly taskId: string;
+  readonly status: 'written' | 'blocked_verifier' | 'stopped_budget';
+  readonly stop: Stop;
+  readonly answer: string | null;
+  readonly claims: readonly SynthesisClaim[];
+  readonly report: VerifyReport | null;
+  readonly wrotePath: string | null;
+  readonly spent: Spent;
+  readonly wallMs: number;
+  readonly failedLanes: readonly string[];
 }
 
 /** Прибирає блок міркувань <think>...</think> (зокрема у qwen3:4b). */
@@ -92,332 +72,226 @@ export function extractJsonObject(raw: string): unknown {
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   if (start < 0 || end <= start) {
-    throw new Error(`No JSON object found in model output: ${cleaned.slice(0, 120)}`);
+    throw new Error(`No JSON object found: ${cleaned.slice(0, 120)}`);
   }
   return JSON.parse(cleaned.slice(start, end + 1)) as unknown;
 }
 
-function numberLines(content: string): string {
-  return content
-    .split(/\r?\n/)
-    .map((line, idx) => `${idx + 1}: ${line}`)
-    .join('\n');
-}
+const SYNTH_SYSTEM =
+  'You are a single-lane synthesizer combining parallel read-only repository reports. Return ONLY valid JSON: {"answer":string,"claims":[{"id":"C1","statement":string,"evidence":string}]}. Provide 2 to 3 concrete claims; every evidence field MUST cite an exact file path, line/symbol, or commit hash from the branch outputs.';
 
-function parseFindingsSafe(rawText: string, fallbackFile: string): AuditFinding[] {
+const VERIFY_CRITERION_SYSTEM =
+  'You are an independent verifier from a separate model family with NO tools. Check ONE claim against the provided branch excerpts. Return ONLY valid JSON: {"verdict":"pass"|"fail"|"unknown","reason":string,"evidence":string}. Mark "pass" ONLY if the branch excerpts directly support the claim and its cited path/symbol/commit. For "unknown", evidence MUST be empty string "". Keep reason concise.';
+
+function normalizeVerdict(id: string, rawText: string): CriterionVerdict {
   try {
-    const parsed = extractJsonObject(rawText);
-    const strict = workerResponseSchema.safeParse(parsed);
-    if (strict.success) return strict.data.findings;
-    if (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      'findings' in parsed &&
-      Array.isArray((parsed as { findings: unknown }).findings)
-    ) {
-      const items: AuditFinding[] = [];
-      for (const entry of (parsed as { findings: unknown[] }).findings) {
-        if (typeof entry !== 'object' || entry === null) continue;
-        const rec = entry as Record<string, unknown>;
-        const candidate = auditFindingSchema.safeParse({
-          file: typeof rec.file === 'string' && rec.file.trim() ? rec.file : fallbackFile,
-          line: typeof rec.line === 'number' ? Math.max(1, Math.round(rec.line)) : 1,
-          severity:
-            rec.severity === 'high' || rec.severity === 'medium' || rec.severity === 'low'
-              ? rec.severity
-              : 'medium',
-          claim: typeof rec.claim === 'string' ? rec.claim.trim() : '',
-          quote: typeof rec.quote === 'string' ? rec.quote.trim() : '',
-        });
-        if (candidate.success) items.push(candidate.data);
-      }
-      return items;
+    const parsed = extractJsonObject(rawText) as Record<string, unknown>;
+    const rawVerdict = parsed.verdict;
+    let verdict: 'pass' | 'fail' | 'unknown' =
+      rawVerdict === 'pass' || rawVerdict === 'fail' || rawVerdict === 'unknown'
+        ? rawVerdict
+        : 'unknown';
+    const reason =
+      typeof parsed.reason === 'string' && parsed.reason.trim() !== ''
+        ? parsed.reason.trim()
+        : 'Verifier did not supply a reason';
+    let evidence =
+      typeof parsed.evidence === 'string' ? parsed.evidence.trim() : '';
+
+    if (verdict === 'unknown') {
+      evidence = '';
+    } else if (evidence === '') {
+      verdict = 'unknown';
+      evidence = '';
     }
-    return [];
-  } catch {
-    return [];
+
+    return criterionVerdict.parse({ id, verdict, reason, evidence });
+  } catch (err) {
+    return criterionVerdict.parse({
+      id,
+      verdict: 'unknown',
+      reason: `Parse error: ${err instanceof Error ? err.message : String(err)}`.slice(0, 160),
+      evidence: '',
+    });
   }
 }
 
-const WORKER_SYSTEM =
-  'You are a strict read-only TypeScript code auditor. Find real edge-case bugs or input-handling risks ONLY in the provided numbered source file. Return ONLY valid JSON matching {"findings":[{"file":string,"line":number,"severity":"high"|"medium"|"low","claim":string,"quote":string}]}. Max 2 concrete findings, exact code quote from the file.';
+/**
+ * Fan-in: звідник (1 виклик) -> верифікатор іншої родини (1 запит на 1 критерій + isBlocked)
+ * -> ЄДИНА смуга запису (тільки якщо всі критерії pass).
+ * Політика при перевищенні бюджету або провалі верифікатора: падаємо закрито (нічого не пишемо).
+ */
+export async function synthesizeVerifyAndWrite(opts: {
+  readonly taskId: string;
+  readonly question: string;
+  readonly branches: readonly BranchOut[];
+  readonly failedLanes: readonly string[];
+  readonly spentSoFar: Spent;
+  readonly fanOutWallMs: number;
+  readonly fanOutStop: Stop;
+  readonly budget: Budget;
+  readonly synthesizer: TextInvoker;
+  readonly verifier: TextInvoker;
+  /** Єдина функція запису: викликається ТІЛЬКИ після !isBlocked(report). */
+  readonly writeArtifact: (payload: {
+    readonly taskId: string;
+    readonly answer: string;
+    readonly claims: readonly SynthesisClaim[];
+    readonly report: VerifyReport;
+  }) => string;
+}): Promise<PipelineResult> {
+  const tPipe0 = performance.now();
+  let spent = opts.spentSoFar;
 
-const VERIFIER_SYSTEM =
-  'You are an independent audit verifier from a separate model family. Check each candidate finding against the exact source excerpts. Mark supported=true ONLY if the line and quote accurately reflect a real code issue in the snippet. Keep each reason under 8 words. Return ONLY valid JSON matching {"verdicts":[{"index":number,"supported":boolean,"reason":string}]}. /no_think';
-
-export async function runSingleAgent(
-  files: readonly FileSnippet[],
-  model: BoundModel,
-  limits: BudgetLimits,
-): Promise<RunResult> {
-  const budget = new BudgetTracker(limits);
-  const spans: AgentSpan[] = [];
-
-  const stopBefore = budget.reserveCall();
-  if (stopBefore !== null) {
-    spans.push({
-      agent: 'single-auditor',
-      role: 'single',
-      modelId: model.spec.id,
-      provider: model.spec.provider,
-      status: 'stopped_budget',
-      inputTokens: 0,
-      outputTokens: 0,
-      costUsd: 0,
-      durationMs: 0,
-      note: `Stopped before call: ${stopBefore}`,
-    });
+  // Якщо fan-out уже зупинився або втратив гілку — падаємо закрито (без часткової підробки)
+  if (opts.fanOutStop !== 'none' || opts.failedLanes.length > 0) {
     return {
-      mode: 'single',
+      taskId: opts.taskId,
       status: 'stopped_budget',
-      stopReason: stopBefore,
-      findings: [],
-      verifiedFindings: [],
-      rejectedCount: 0,
-      spans,
-      totals: budget.snapshot(),
+      stop: opts.fanOutStop !== 'none' ? opts.fanOutStop : 'turn-budget',
+      answer: null,
+      claims: [],
+      report: null,
+      wrotePath: null,
+      spent,
+      wallMs: opts.fanOutWallMs + Math.round(performance.now() - tPipe0),
+      failedLanes: opts.failedLanes,
     };
   }
 
-  const combined = files
-    .map((f) => `=== FILE: ${f.path} ===\n${numberLines(f.content)}`)
+  const checkLimit = (nextCalls: number): Stop => {
+    if (spent.calls + nextCalls > opts.budget.maxTurns) return 'turn-budget';
+    if (tokensUsed(spent) >= opts.budget.tokenCeiling) return 'token-ceiling';
+    if (opts.fanOutWallMs + (performance.now() - tPipe0) >= opts.budget.wallClockMs) {
+      return 'wall-clock';
+    }
+    return 'none';
+  };
+
+  // 1. Звідник (один послідовний прохід після fan-in)
+  const stopBeforeSynth = checkLimit(1);
+  if (stopBeforeSynth !== 'none') {
+    return {
+      taskId: opts.taskId,
+      status: 'stopped_budget',
+      stop: stopBeforeSynth,
+      answer: null,
+      claims: [],
+      report: null,
+      wrotePath: null,
+      spent,
+      wallMs: opts.fanOutWallMs + Math.round(performance.now() - tPipe0),
+      failedLanes: opts.failedLanes,
+    };
+  }
+
+  const branchContext = opts.branches
+    .map((b) => `=== LANE: ${b.lane} ===\n${b.text}`)
     .join('\n\n');
 
-  const t0 = Date.now();
-  const res = await model.invoke({
-    system: WORKER_SYSTEM,
-    prompt: `Audit all ${files.length} files below and return JSON only:\n\n${combined}`,
-  });
-  const durationMs = Date.now() - t0;
-  const usage = budget.record(model.spec, res.inputTokens, res.outputTokens, durationMs);
-  const findings = parseFindingsSafe(res.text, files[0]?.path ?? 'unknown');
-
-  spans.push({
-    agent: 'single-auditor',
-    role: 'single',
-    modelId: model.spec.id,
-    provider: model.spec.provider,
-    status: 'ok',
-    inputTokens: usage.inputTokens,
-    outputTokens: usage.outputTokens,
-    costUsd: usage.costUsd,
-    durationMs: usage.durationMs,
-    note: `Parsed ${findings.length} findings across ${files.length} files`,
-  });
-
-  const totals = budget.snapshot();
-  return {
-    mode: 'single',
-    status: totals.stopReason === null ? 'completed' : 'stopped_budget',
-    stopReason: totals.stopReason,
-    findings,
-    verifiedFindings: findings,
-    rejectedCount: 0,
-    spans,
-    totals,
-  };
-}
-
-export async function runMultiAgent(
-  files: readonly FileSnippet[],
-  workerModel: BoundModel,
-  verifierModel: BoundModel,
-  limits: BudgetLimits,
-): Promise<RunResult> {
-  const budget = new BudgetTracker(limits);
-  const spans: AgentSpan[] = [];
-  const allFindings: AuditFinding[] = [];
-
-  // Fan-out: паралельні воркери по 1 файлу на агента зі спільним BudgetTracker
-  const workerResults = await Promise.all(
-    files.map(async (file, idx): Promise<{ span: AgentSpan; findings: AuditFinding[] }> => {
-      const agentName = `worker-${idx + 1}`;
-      const stopBefore = budget.reserveCall();
-      if (stopBefore !== null) {
-        return {
-          span: {
-            agent: agentName,
-            role: 'worker',
-            modelId: workerModel.spec.id,
-            provider: workerModel.spec.provider,
-            status: 'stopped_budget',
-            inputTokens: 0,
-            outputTokens: 0,
-            costUsd: 0,
-            durationMs: 0,
-            note: `Skipped ${file.path}: ${stopBefore}`,
-          },
-          findings: [],
-        };
-      }
-
-      const t0 = Date.now();
-      try {
-        const res = await workerModel.invoke({
-          system: WORKER_SYSTEM,
-          prompt: `Audit ONLY this file and return JSON:\n=== FILE: ${file.path} ===\n${numberLines(file.content)}`,
-        });
-        const durationMs = Date.now() - t0;
-        const usage = budget.record(
-          workerModel.spec,
-          res.inputTokens,
-          res.outputTokens,
-          durationMs,
-        );
-        const findings = parseFindingsSafe(res.text, file.path);
-        return {
-          span: {
-            agent: agentName,
-            role: 'worker',
-            modelId: workerModel.spec.id,
-            provider: workerModel.spec.provider,
-            status: 'ok',
-            inputTokens: usage.inputTokens,
-            outputTokens: usage.outputTokens,
-            costUsd: usage.costUsd,
-            durationMs: usage.durationMs,
-            note: `${file.path}: ${findings.length} findings`,
-          },
-          findings,
-        };
-      } catch (err) {
-        const durationMs = Date.now() - t0;
-        return {
-          span: {
-            agent: agentName,
-            role: 'worker',
-            modelId: workerModel.spec.id,
-            provider: workerModel.spec.provider,
-            status: 'error',
-            inputTokens: 0,
-            outputTokens: 0,
-            costUsd: 0,
-            durationMs,
-            note: err instanceof Error ? err.message : String(err),
-          },
-          findings: [],
-        };
-      }
-    }),
-  );
-
-  for (const wr of workerResults) {
-    spans.push(wr.span);
-    allFindings.push(...wr.findings);
-  }
-
-  // Fan-in: незалежний верифікатор з іншої родини моделей
-  const stopBeforeVerify = budget.reserveCall();
-  if (stopBeforeVerify !== null) {
-    spans.push({
-      agent: 'verifier-fanin',
-      role: 'verifier',
-      modelId: verifierModel.spec.id,
-      provider: verifierModel.spec.provider,
-      status: 'stopped_budget',
-      inputTokens: 0,
-      outputTokens: 0,
-      costUsd: 0,
-      durationMs: 0,
-      note: `Skipped fan-in verification: ${stopBeforeVerify}`,
+  const ts0 = performance.now();
+  let draft: SynthesisDraft;
+  try {
+    const synthRes = await opts.synthesizer({
+      system: SYNTH_SYSTEM,
+      prompt: `Question: ${opts.question}\n\nBranch reports:\n${branchContext}`,
+      functionId: `${opts.taskId}/synthesizer`,
     });
-    const totals = budget.snapshot();
+    spent = add(spent, synthRes.usage, performance.now() - ts0);
+    draft = synthesisSchema.parse(extractJsonObject(synthRes.text));
+  } catch {
+    spent = addLost(spent, performance.now() - ts0);
     return {
-      mode: 'multi',
-      status: 'stopped_budget',
-      stopReason: stopBeforeVerify,
-      findings: allFindings,
-      verifiedFindings: [],
-      rejectedCount: 0,
-      spans,
-      totals,
+      taskId: opts.taskId,
+      status: 'blocked_verifier',
+      stop: 'none',
+      answer: null,
+      claims: [],
+      report: null,
+      wrotePath: null,
+      spent,
+      wallMs: opts.fanOutWallMs + Math.round(performance.now() - tPipe0),
+      failedLanes: opts.failedLanes,
     };
   }
 
-  const excerptFor = (finding: AuditFinding): string => {
-    const match = files.find(
-      (f) => f.path === finding.file || f.path.endsWith(finding.file),
-    );
-    if (!match) return '(file not found)';
-    const lines = match.content.split(/\r?\n/);
-    const from = Math.max(0, finding.line - 3);
-    const to = Math.min(lines.length, finding.line + 2);
-    return lines
-      .slice(from, to)
-      .map((text, offset) => `${from + offset + 1}: ${text}`)
-      .join('\n');
-  };
-
-  const compactBlock = allFindings
-    .map(
-      (f, index) =>
-        `[${index}] ${f.file}:${f.line} (${f.severity}) ${f.claim}\nQuote: ${f.quote}\nCode:\n${excerptFor(f)}`,
-    )
-    .join('\n---\n');
-
-  const tv0 = Date.now();
-  const verifyRes = await verifierModel.invoke({
-    system: VERIFIER_SYSTEM,
-    prompt: `Verify each indexed finding against its Code excerpt. Return JSON only.\n\n${compactBlock}\n/no_think`,
-  });
-  const verifyDurationMs = Date.now() - tv0;
-  const verifyUsage = budget.record(
-    verifierModel.spec,
-    verifyRes.inputTokens,
-    verifyRes.outputTokens,
-    verifyDurationMs,
-  );
-
-  const verifiedFindings: AuditFinding[] = [];
-  let rejectedCount = 0;
-  let verifyNote = 'Verified';
-
-  try {
-    const parsed = verifierResponseSchema.safeParse(extractJsonObject(verifyRes.text));
-    if (parsed.success) {
-      const verdictMap = new Map<number, boolean>();
-      for (const v of parsed.data.verdicts) {
-        verdictMap.set(v.index, v.supported);
-      }
-      allFindings.forEach((f, idx) => {
-        if (verdictMap.get(idx) === true) {
-          verifiedFindings.push(f);
-        } else {
-          rejectedCount += 1;
-        }
-      });
-      verifyNote = `Supported ${verifiedFindings.length}/${allFindings.length} (rejected ${rejectedCount})`;
-    } else {
-      verifyNote = `Verifier schema mismatch: ${parsed.error.issues[0]?.message ?? 'invalid JSON'}`;
-      rejectedCount = allFindings.length;
+  // 2. Верифікатор на fan-in: 1 запит на 1 твердження, строга схема Л3 + isBlocked
+  const verdicts: CriterionVerdict[] = [];
+  for (const claim of draft.claims) {
+    const stopBeforeVerify = checkLimit(1);
+    if (stopBeforeVerify !== 'none') {
+      return {
+        taskId: opts.taskId,
+        status: 'stopped_budget',
+        stop: stopBeforeVerify,
+        answer: draft.answer,
+        claims: draft.claims,
+        report: null,
+        wrotePath: null,
+        spent,
+        wallMs: opts.fanOutWallMs + Math.round(performance.now() - tPipe0),
+        failedLanes: opts.failedLanes,
+      };
     }
-  } catch (err) {
-    verifyNote = `Verifier JSON parse error: ${err instanceof Error ? err.message : String(err)}`;
-    rejectedCount = allFindings.length;
+
+    const tv0 = performance.now();
+    try {
+      const vRes = await opts.verifier({
+        system: VERIFY_CRITERION_SYSTEM,
+        prompt: `CLAIM [${claim.id}]: ${claim.statement}\nCITED EVIDENCE: ${claim.evidence}\n\nBRANCH EXCERPTS:\n${branchContext.slice(0, 3200)}`,
+        functionId: `${opts.taskId}/verifier/${claim.id}`,
+      });
+      spent = add(spent, vRes.usage, performance.now() - tv0);
+      verdicts.push(normalizeVerdict(claim.id, vRes.text));
+    } catch {
+      spent = addLost(spent, performance.now() - tv0);
+      verdicts.push(
+        criterionVerdict.parse({
+          id: claim.id,
+          verdict: 'unknown',
+          reason: 'Verifier call failed',
+          evidence: '',
+        }),
+      );
+    }
   }
 
-  spans.push({
-    agent: 'verifier-fanin',
-    role: 'verifier',
-    modelId: verifierModel.spec.id,
-    provider: verifierModel.spec.provider,
-    status: 'ok',
-    inputTokens: verifyUsage.inputTokens,
-    outputTokens: verifyUsage.outputTokens,
-    costUsd: verifyUsage.costUsd,
-    durationMs: verifyUsage.durationMs,
-    note: verifyNote,
+  const report = verifyReport.parse({ results: verdicts });
+
+  // Брама верифікатора: блокує ВСЕ, що не pass (unknown теж)
+  if (isBlocked(report)) {
+    return {
+      taskId: opts.taskId,
+      status: 'blocked_verifier',
+      stop: 'none',
+      answer: draft.answer,
+      claims: draft.claims,
+      report,
+      wrotePath: null,
+      spent,
+      wallMs: opts.fanOutWallMs + Math.round(performance.now() - tPipe0),
+      failedLanes: opts.failedLanes,
+    };
+  }
+
+  // 3. Єдина смуга запису (досягається ТІЛЬКИ після pass по всіх критеріях)
+  const wrotePath = opts.writeArtifact({
+    taskId: opts.taskId,
+    answer: draft.answer,
+    claims: draft.claims,
+    report,
   });
 
-  const totals = budget.snapshot();
   return {
-    mode: 'multi',
-    status: totals.stopReason === null ? 'completed' : 'stopped_budget',
-    stopReason: totals.stopReason,
-    findings: allFindings,
-    verifiedFindings,
-    rejectedCount,
-    spans,
-    totals,
+    taskId: opts.taskId,
+    status: 'written',
+    stop: 'none',
+    answer: draft.answer,
+    claims: draft.claims,
+    report,
+    wrotePath,
+    spent,
+    wallMs: opts.fanOutWallMs + Math.round(performance.now() - tPipe0),
+    failedLanes: opts.failedLanes,
   };
 }

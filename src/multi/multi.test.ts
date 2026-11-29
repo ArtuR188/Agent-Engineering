@@ -1,172 +1,170 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG } from '../models';
+import { add, addLost, empty, tokensUsed, type Budget } from './budget';
+import { fanOut, type BranchRunner } from './fanout';
 import {
-  runMultiAgent,
-  runSingleAgent,
   stripThinkTags,
-  type BoundModel,
-  type FileSnippet,
+  synthesizeVerifyAndWrite,
+  type TextInvoker,
 } from './orchestrator';
 
-const SAMPLE_FILES: readonly FileSnippet[] = [
-  { path: 'src/a.ts', content: 'export const x = obj[k];' },
-  { path: 'src/b.ts', content: 'export const y = parseInt(s, 10);' },
-  { path: 'src/c.ts', content: 'export const z = arr.join();' },
-];
+const BASE_BUDGET: Budget = {
+  maxBranches: 3,
+  maxTurns: 8,
+  stepsPerBranch: 4,
+  tokenCeiling: 10_000,
+  wallClockMs: 10_000,
+};
 
-function makeMockModel(
-  spec: BoundModel['spec'],
-  text: string,
-  inputTokens = 100,
-  outputTokens = 50,
-): BoundModel {
-  return {
-    spec,
-    invoke: async () => ({ text, inputTokens, outputTokens }),
-  };
-}
+describe('multi-agent budget, fan-out, and fan-in verifier gate', () => {
+  it('tracks unreported token usage separately instead of silently zeroing it', () => {
+    let s = empty();
+    s = add(s, { inputTokens: undefined, outputTokens: undefined, totalTokens: undefined }, 120);
+    s = add(s, { inputTokens: 300, outputTokens: 50, totalTokens: 350 }, 80);
+    s = addLost(s, 40);
 
-describe('multi-agent orchestrator & budget', () => {
+    expect(s.calls).toBe(3);
+    expect(s.unreported).toBe(2);
+    expect(tokensUsed(s)).toBe(350);
+    expect(s.ms).toBe(240);
+  });
+
   it('stripThinkTags strips qwen3 reasoning prefix before </think>', () => {
-    const raw = 'Internal thoughts...\n</think>\n\n{"verdicts":[]}';
-    expect(stripThinkTags(raw)).toBe('{"verdicts":[]}');
+    expect(stripThinkTags('Internal thoughts\n</think>\n{"verdict":"pass"}')).toBe(
+      '{"verdict":"pass"}',
+    );
   });
 
-  it('runSingleAgent completes within budget and tracks tokens and cost', async () => {
-    const model = makeMockModel(
-      CATALOG['gemini-3.5-flash-lite'],
-      JSON.stringify({
-        findings: [
-          {
-            file: 'src/a.ts',
-            line: 1,
-            severity: 'high',
-            claim: 'Prototype lookup risk',
-            quote: 'obj[k]',
-          },
-        ],
-      }),
-      500,
-      100,
-    );
-
-    const res = await runSingleAgent(SAMPLE_FILES, model, {
-      maxTokens: 10_000,
-      maxUsd: 0.5,
-      maxCalls: 5,
-      maxWallMs: 30_000,
-    });
-
-    expect(res.status).toBe('completed');
-    expect(res.stopReason).toBeNull();
-    expect(res.findings).toHaveLength(1);
-    expect(res.totals.calls).toBe(1);
-    expect(res.totals.totalTokens).toBe(600);
-    expect(res.totals.costUsd).toBeGreaterThan(0);
-  });
-
-  it('runMultiAgent runs 3 workers + independent verifier from a different family', async () => {
-    const worker = makeMockModel(
-      CATALOG['gemini-3.5-flash-lite'],
-      JSON.stringify({
-        findings: [
-          {
-            file: 'src/a.ts',
-            line: 1,
-            severity: 'medium',
-            claim: 'Unchecked index',
-            quote: 'obj[k]',
-          },
-        ],
-      }),
-      200,
-      80,
-    );
-    const verifier = makeMockModel(
-      CATALOG['ollama-chat'],
-      'Thinking...\n</think>\n' +
-        JSON.stringify({
-          verdicts: [
-            { index: 0, supported: true, reason: 'Confirmed in snippet' },
-            { index: 1, supported: false, reason: 'Duplicate' },
-            { index: 2, supported: true, reason: 'Confirmed' },
-          ],
-        }),
-      400,
-      120,
-    );
-
-    const res = await runMultiAgent(SAMPLE_FILES, worker, verifier, {
-      maxTokens: 20_000,
-      maxUsd: 0.5,
-      maxCalls: 6,
-      maxWallMs: 30_000,
-    });
-
-    expect(res.status).toBe('completed');
-    expect(res.spans).toHaveLength(4);
-    expect(res.spans[0]?.provider).toBe('google');
-    expect(res.spans[3]?.provider).toBe('ollama');
-    expect(res.findings).toHaveLength(3);
-    expect(res.verifiedFindings).toHaveLength(2);
-    expect(res.rejectedCount).toBe(1);
-  });
-
-  it('stops mid-run with budget_calls and skips remaining worker and verifier', async () => {
-    let verifierCalled = false;
-    const worker = makeMockModel(
-      CATALOG['gemini-3.5-flash-lite'],
-      JSON.stringify({ findings: [] }),
-      150,
-      50,
-    );
-    const verifier: BoundModel = {
-      spec: CATALOG['ollama-chat'],
-      invoke: async () => {
-        verifierCalled = true;
-        return { text: '{"verdicts":[]}', inputTokens: 10, outputTokens: 10 };
-      },
+  it('fanOut stops BEFORE round when turn-budget is exceeded', async () => {
+    let invoked = 0;
+    const runner: BranchRunner = async () => {
+      invoked += 1;
+      return { text: 'ok', usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } };
     };
 
-    const res = await runMultiAgent(SAMPLE_FILES, worker, verifier, {
-      maxTokens: 20_000,
-      maxUsd: 0.5,
-      maxCalls: 2,
-      maxWallMs: 30_000,
+    const res = await fanOut({
+      runner,
+      rounds: [[
+        { lane: 'history', prompt: 'p1' },
+        { lane: 'module', prompt: 'p2' },
+        { lane: 'tests', prompt: 'p3' },
+      ]],
+      budget: { ...BASE_BUDGET, maxTurns: 2 },
+      taskId: 'test-turns',
+      stopLogPath: null,
     });
 
-    expect(res.status).toBe('stopped_budget');
-    expect(res.stopReason).toBe('budget_calls');
-    expect(res.totals.calls).toBe(2);
-    expect(verifierCalled).toBe(false);
-    expect(res.spans.filter((s) => s.status === 'stopped_budget')).toHaveLength(2);
+    expect(res.stop).toBe('turn-budget');
+    expect(res.stoppedRound).toBe(0);
+    expect(invoked).toBe(0);
+    expect(res.out).toHaveLength(0);
   });
 
-  it('stops before fan-in verifier when worker token usage hits maxTokens', async () => {
-    let verifierCalled = false;
-    const worker = makeMockModel(
-      CATALOG['gemini-3.5-flash-lite'],
-      JSON.stringify({ findings: [] }),
-      400,
-      200,
-    );
-    const verifier: BoundModel = {
-      spec: CATALOG['ollama-chat'],
-      invoke: async () => {
-        verifierCalled = true;
-        return { text: '{"verdicts":[]}', inputTokens: 10, outputTokens: 10 };
-      },
-    };
-
-    const res = await runMultiAgent(SAMPLE_FILES, worker, verifier, {
-      maxTokens: 1000,
-      maxUsd: 0.5,
-      maxCalls: 10,
-      maxWallMs: 30_000,
+  it('fanOut checks tokenCeiling AFTER round (at fan-in) even for a single round', async () => {
+    const runner: BranchRunner = async ({ lane }) => ({
+      text: `lane:${lane}`,
+      usage: { inputTokens: 250, outputTokens: 50, totalTokens: 300 },
     });
 
-    expect(res.status).toBe('stopped_budget');
-    expect(res.stopReason).toBe('budget_tokens');
-    expect(verifierCalled).toBe(false);
+    const res = await fanOut({
+      runner,
+      rounds: [[
+        { lane: 'history', prompt: 'p1' },
+        { lane: 'module', prompt: 'p2' },
+      ]],
+      budget: { ...BASE_BUDGET, tokenCeiling: 500 },
+      taskId: 'test-tokens',
+      stopLogPath: null,
+    });
+
+    expect(res.stop).toBe('token-ceiling');
+    expect(res.stoppedRound).toBe(0);
+    expect(res.out).toHaveLength(2);
+    expect(tokensUsed(res.spent)).toBe(600);
+  });
+
+  it('verifier gate blocks single write lane when ANY claim is unknown or fail', async () => {
+    let wrote = false;
+    const synth: TextInvoker = async () => ({
+      text: JSON.stringify({
+        answer: 'Summary',
+        claims: [
+          { id: 'C1', statement: 'Claim 1', evidence: 'src/a.ts:1' },
+          { id: 'C2', statement: 'Claim 2', evidence: 'src/b.ts:2' },
+        ],
+      }),
+      usage: { inputTokens: 100, outputTokens: 40, totalTokens: 140 },
+    });
+    let vCalls = 0;
+    const verifier: TextInvoker = async () => {
+      vCalls += 1;
+      if (vCalls === 1) {
+        return {
+          text: JSON.stringify({ verdict: 'pass', reason: 'Verified', evidence: 'src/a.ts:1' }),
+          usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
+        };
+      }
+      return {
+        text: JSON.stringify({ verdict: 'unknown', reason: 'Not in excerpt', evidence: '' }),
+        usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
+      };
+    };
+
+    const res = await synthesizeVerifyAndWrite({
+      taskId: 'q-block',
+      question: 'Test?',
+      branches: [{ lane: 'module', text: 'src/a.ts:1 const x = 1;' }],
+      failedLanes: [],
+      spentSoFar: empty(),
+      fanOutWallMs: 50,
+      fanOutStop: 'none',
+      budget: BASE_BUDGET,
+      synthesizer: synth,
+      verifier,
+      writeArtifact: () => {
+        wrote = true;
+        return 'out.json';
+      },
+    });
+
+    expect(res.status).toBe('blocked_verifier');
+    expect(wrote).toBe(false);
+    expect(res.wrotePath).toBeNull();
+    expect(res.report?.results[1]?.verdict).toBe('unknown');
+  });
+
+  it('allows single write lane ONLY when all verifier verdicts are pass', async () => {
+    let wrote = false;
+    const synth: TextInvoker = async () => ({
+      text: JSON.stringify({
+        answer: 'Verified summary',
+        claims: [{ id: 'C1', statement: 'Claim 1', evidence: 'src/a.ts:1' }],
+      }),
+      usage: { inputTokens: 100, outputTokens: 40, totalTokens: 140 },
+    });
+    const verifier: TextInvoker = async () => ({
+      text: JSON.stringify({ verdict: 'pass', reason: 'Exact match', evidence: 'src/a.ts:1' }),
+      usage: { inputTokens: 80, outputTokens: 20, totalTokens: 100 },
+    });
+
+    const res = await synthesizeVerifyAndWrite({
+      taskId: 'q-pass',
+      question: 'Test?',
+      branches: [{ lane: 'module', text: 'src/a.ts:1 const x = 1;' }],
+      failedLanes: [],
+      spentSoFar: empty(),
+      fanOutWallMs: 50,
+      fanOutStop: 'none',
+      budget: BASE_BUDGET,
+      synthesizer: synth,
+      verifier,
+      writeArtifact: () => {
+        wrote = true;
+        return 'docs/lab4/traces/q-pass.json';
+      },
+    });
+
+    expect(res.status).toBe('written');
+    expect(wrote).toBe(true);
+    expect(res.wrotePath).toBe('docs/lab4/traces/q-pass.json');
   });
 });

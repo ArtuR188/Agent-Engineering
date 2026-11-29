@@ -1,118 +1,64 @@
-import { effectivePrice, type ModelSpec } from '../models';
+/**
+ * БЮДЖЕТ мультиагентного питання: кроки, ходи, токени, час — плюс гілки.
+ * У грошах межі тут немає: на безкоштовному шляху вона завжди нуль.
+ */
+export type Budget = {
+  /** Скільки гілок ЧИТАННЯ дозволено в одному раунді. */
+  maxBranches: number;
+  /** ХОДИ: скільки викликів моделі дозволено на все питання (гілки + звід + верифікатор). */
+  maxTurns: number;
+  /** КРОКИ: isStepCount(N) у stopWhen кожної гілки. */
+  stepsPerBranch: number;
+  /** ТОКЕНИ: стеля на все питання — входи + виходи всіх гілок і зводу. */
+  tokenCeiling: number;
+  /** ЧАС: стеля на все питання, мілісекунди. */
+  wallClockMs: number;
+};
 
-export type StopReason =
-  | 'budget_tokens'
-  | 'budget_usd'
-  | 'budget_calls'
-  | 'budget_time';
+export type Usage = {
+  inputTokens: number | undefined;
+  outputTokens: number | undefined;
+  totalTokens: number | undefined;
+};
 
-export interface BudgetLimits {
-  readonly maxTokens: number;
-  readonly maxUsd: number;
-  readonly maxCalls: number;
-  readonly maxWallMs: number;
+export type Spent = {
+  /** ХОДИ: скільки викликів моделі зроблено (разом з упалими) — саме це вичерпує квоту. */
+  calls: number;
+  input: number;
+  output: number;
+  /** Скільком викликам провайдер токенів НЕ повідомив. У звіт — як «не повідомлено». */
+  unreported: number;
+  /** СУМА часу по викликах — це час обчислення, а НЕ час до відповіді (wallMs). */
+  ms: number;
+};
+
+export const empty = (): Spent => ({
+  calls: 0,
+  input: 0,
+  output: 0,
+  unreported: 0,
+  ms: 0,
+});
+
+export function add(s: Spent, u: Usage, ms: number): Spent {
+  const known = u.inputTokens !== undefined || u.outputTokens !== undefined;
+  return {
+    calls: s.calls + 1,
+    input: s.input + (u.inputTokens ?? 0),
+    output: s.output + (u.outputTokens ?? 0),
+    unreported: s.unreported + (known ? 0 : 1),
+    ms: s.ms + Math.round(ms),
+  };
 }
 
-export interface CallUsage {
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly totalTokens: number;
-  readonly costUsd: number;
-  readonly durationMs: number;
+/** Гілка, що впала або була скасована, хід із квоти вже списала. */
+export function addLost(s: Spent, ms: number): Spent {
+  return {
+    ...s,
+    calls: s.calls + 1,
+    unreported: s.unreported + 1,
+    ms: s.ms + Math.round(ms),
+  };
 }
 
-export interface BudgetSnapshot {
-  readonly calls: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly totalTokens: number;
-  readonly costUsd: number;
-  readonly wallMs: number;
-  readonly stopReason: StopReason | null;
-}
-
-export class BudgetTracker {
-  private calls = 0;
-  private inputTokens = 0;
-  private outputTokens = 0;
-  private costUsd = 0;
-  private readonly startedAtMs: number;
-  private stopReason: StopReason | null = null;
-
-  constructor(
-    private readonly limits: BudgetLimits,
-    nowMs: number = Date.now(),
-  ) {
-    this.startedAtMs = nowMs;
-  }
-
-  /** Перевіряє стан бюджету без резервування нового виклику. */
-  checkState(nowMs: number = Date.now()): StopReason | null {
-    if (this.stopReason !== null) return this.stopReason;
-    if (this.inputTokens + this.outputTokens >= this.limits.maxTokens) {
-      this.stopReason = 'budget_tokens';
-      return this.stopReason;
-    }
-    if (this.costUsd >= this.limits.maxUsd) {
-      this.stopReason = 'budget_usd';
-      return this.stopReason;
-    }
-    if (nowMs - this.startedAtMs >= this.limits.maxWallMs) {
-      this.stopReason = 'budget_time';
-      return this.stopReason;
-    }
-    return null;
-  }
-
-  /** Синхронно перевіряє ліміти й резервує слот виклику (безпечно для Promise.all). */
-  reserveCall(nowMs: number = Date.now()): StopReason | null {
-    const existing = this.checkState(nowMs);
-    if (existing !== null) return existing;
-    if (this.calls >= this.limits.maxCalls) {
-      this.stopReason = 'budget_calls';
-      return this.stopReason;
-    }
-    this.calls += 1;
-    return null;
-  }
-
-  record(
-    spec: ModelSpec,
-    inputTokens: number,
-    outputTokens: number,
-    durationMs: number,
-    nowMs: number = Date.now(),
-  ): CallUsage {
-    const safeIn = Math.max(0, Math.round(inputTokens));
-    const safeOut = Math.max(0, Math.round(outputTokens));
-    const price = effectivePrice(spec);
-    const costUsd =
-      (safeIn / 1_000_000) * price.inputPerMTok +
-      (safeOut / 1_000_000) * price.outputPerMTok;
-
-    this.inputTokens += safeIn;
-    this.outputTokens += safeOut;
-    this.costUsd += costUsd;
-    this.checkState(nowMs);
-
-    return {
-      inputTokens: safeIn,
-      outputTokens: safeOut,
-      totalTokens: safeIn + safeOut,
-      costUsd,
-      durationMs,
-    };
-  }
-
-  snapshot(nowMs: number = Date.now()): BudgetSnapshot {
-    return {
-      calls: this.calls,
-      inputTokens: this.inputTokens,
-      outputTokens: this.outputTokens,
-      totalTokens: this.inputTokens + this.outputTokens,
-      costUsd: Number(this.costUsd.toFixed(6)),
-      wallMs: Math.max(0, nowMs - this.startedAtMs),
-      stopReason: this.stopReason,
-    };
-  }
-}
+export const tokensUsed = (s: Spent): number => s.input + s.output;

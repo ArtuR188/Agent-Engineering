@@ -1,0 +1,29 @@
+{
+  "permission": {
+    "edit": { "*": "deny" },
+    "shell": {
+      "*": "deny",
+      "git log *": "allow",
+      "git show *": "allow",
+      "git blame *": "allow"
+    },
+    "webfetch": "deny",
+    "websearch": "deny",
+    "external_directory": "deny"
+  },
+  "agent": {
+    "reader": {
+      "mode": "subagent",
+      "description": "Read-only branch over fork root; zero write tools",
+      "permission": {
+        "edit": { "*": "deny" },
+        "shell": {
+          "*": "deny",
+          "git log *": "allow",
+          "git show *": "allow"
+        },
+        "task": { "*": "deny" }
+      }
+    }
+  }
+}

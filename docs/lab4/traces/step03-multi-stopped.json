@@ -1,67 +1,41 @@
 {
-  "mode": "multi",
-  "status": "stopped_budget",
-  "stopReason": "budget_calls",
-  "findings": [],
-  "verifiedFindings": [],
-  "rejectedCount": 0,
-  "spans": [
-    {
-      "agent": "worker-1",
-      "role": "worker",
-      "modelId": "gemini-3.5-flash-lite",
-      "provider": "google",
-      "status": "ok",
-      "inputTokens": 292,
-      "outputTokens": 14,
-      "costUsd": 0.0001226,
-      "durationMs": 695,
-      "note": "src/pattern/conversion/nicknames.ts: 0 findings"
+  "at": "2026-11-29T22:41:13.204Z",
+  "forkSha": "244d65a8b32aba2d19c3a79d9d2a55c1abf646d1",
+  "turnBudgetRun": {
+    "taskId": "q1-stop-turns",
+    "limitSet": {
+      "maxTurns": 2,
+      "branchesInRound": 3
     },
-    {
-      "agent": "worker-2",
-      "role": "worker",
-      "modelId": "gemini-3.5-flash-lite",
-      "provider": "google",
-      "status": "ok",
-      "inputTokens": 1084,
-      "outputTokens": 4,
-      "costUsd": 0.0003351999999999999,
-      "durationMs": 662,
-      "note": "src/pattern/conversion/range-conversion.ts: 0 findings"
+    "stop": "turn-budget",
+    "stoppedRound": 0,
+    "wallMs": 1,
+    "spent": {
+      "calls": 0,
+      "input": 0,
+      "output": 0,
+      "unreported": 0,
+      "ms": 0
     },
-    {
-      "agent": "worker-3",
-      "role": "worker",
-      "modelId": "gemini-3.5-flash-lite",
-      "provider": "google",
-      "status": "stopped_budget",
-      "inputTokens": 0,
-      "outputTokens": 0,
-      "costUsd": 0,
-      "durationMs": 0,
-      "note": "Skipped src/pattern/conversion/asterisk-to-range-conversion.ts: budget_calls"
+    "branchesReturned": 0
+  },
+  "tokenCeilingFanInRun": {
+    "taskId": "q1-stop-tokens",
+    "limitSet": {
+      "tokenCeiling": 500
     },
-    {
-      "agent": "verifier-fanin",
-      "role": "verifier",
-      "modelId": "qwen3:4b",
-      "provider": "ollama",
-      "status": "stopped_budget",
-      "inputTokens": 0,
-      "outputTokens": 0,
-      "costUsd": 0,
-      "durationMs": 0,
-      "note": "Skipped fan-in verification: budget_calls"
-    }
-  ],
-  "totals": {
-    "calls": 2,
-    "inputTokens": 1376,
-    "outputTokens": 18,
-    "totalTokens": 1394,
-    "costUsd": 0.000458,
-    "wallMs": 695,
-    "stopReason": "budget_calls"
+    "stop": "token-ceiling",
+    "stoppedRound": 0,
+    "wallMs": 1633,
+    "spent": {
+      "calls": 3,
+      "input": 1902,
+      "output": 648,
+      "unreported": 0,
+      "ms": 4345
+    },
+    "branchesReturned": 3,
+    "pipelineStatus": "stopped_budget",
+    "wrotePath": null
   }
 }
