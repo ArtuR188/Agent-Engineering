@@ -14,3 +14,16 @@
 | Що зробив агент | Запропонував 3 MIT/ISC кандидати, сформував команди фільтра, знайшов потенційний prototype lookup у `src/pattern/conversion/nicknames.ts:13`, підготував чернетку `context.md` |
 | Де і чому я втрутився | 1) Перевірив усі 3 кандидати локально й обрав `node-cron` (644 коміти, ISC, 764/764 зелених тестів). 2) Виявив, що перший скрипт із `Select-String -Path src\**\*.ts` пропустив вкладені файли та записав порожній `depcruise-conversion.txt` — переробив рекурсивним `Get-ChildItem` і оновив звіт на `lab4/reports` (`9cf310f`). 3) Відкрив і перевірив у рантаймі кожне з 3 тверджень (`resolveNickname('constructor')` та `interpret('constructor')`). |
 | Прийняті докази | Вивід `npm test` (764/764, код 0), `git rev-parse HEAD` (`da425dd`), permalink звітів у форку (`9cf310f`), `docs/lab4/context.md`, `docs/lab4/opencode-readonly.json` |
+
+## Сесія 2 · 2026-11-29 (Крок 01 · характеризаційні тести, Stryker і план відкоту)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | форк `ArtuR188/node-cron` (`244d65a`, `lab4/reports` `e8f7e333e28b192ea1bad5f89bef2fe29662e0e9`) + `Agent-Engineering` (гілка `lab4/step-01`) |
+| Інструмент і модель | Gemini + Vitest `4.1.11` + `@stryker-mutator/core@10.0.0` / `@stryker-mutator/vitest-runner@10.0.0` |
+| Режим дозволів | Тестовий файл додавався окремим комітом без зміни реалізації (`git diff --stat da425dd` = 1 тестовий файл); Stryker встановлено з `--no-save`, щоб не змінювати чужі `package.json`/`package-lock.json` |
+| Ізоляція | Звіт мутацій і `stryker.config.mjs` винесено у гілку форка `lab4/reports`, `main` форка лишився на `244d65a` без артефактів |
+| Задача | Написати 7 характеризаційних тестів на `nicknames.ts`, прогнати мутаційне тестування Stryker, оформити `docs/lab4/characterization.md` і закомітити План відкоту (`docs/lab4/rollback.md`, розділ 1) ДО зміни кроку 02 |
+| Що зробив агент | Згенерував 7 характеризаційних тестів (включно з навмисним фіксуванням бага `'constructor'`), конфіг Stryker для 1 файла `nicknames.ts` та чернетки `characterization.md` і плану `rollback.md` |
+| Де і чому я втрутився | 1) Перевірив `npm run lint` — виявив помилку Windows (`./node_modules/.bin/eslint`) і прогнав `npx eslint ./src` (код 0). 2) Дочекався реального прогону Stryker (`419.5 с`, `12/12` killed) і перевірив `reports/mutation/mutation.json` очима. 3) Виніс звіт Stryker на гілку `lab4/reports` і закомітив план `rollback.md` ДО початку кроку 02 |
+| Прийняті докази | Коміт тестів `244d65a`, `git diff --stat da425dd`, `17/17` тестів Vitest, звіт Stryker `12/12 killed` (`e8f7e333e28b192ea1bad5f89bef2fe29662e0e9`), `docs/lab4/characterization.md`, розділ 1 `docs/lab4/rollback.md` |
