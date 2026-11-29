@@ -1,0 +1,20 @@
+{
+  "permission": {
+    "edit": {
+      "*": "deny",
+      "src/pattern/conversion/nicknames.ts": "allow"
+    },
+    "shell": {
+      "*": "deny",
+      "npm test*": "allow",
+      "npx vitest*": "allow",
+      "npm run typecheck*": "allow",
+      "npx eslint*": "allow",
+      "git diff*": "allow",
+      "git status*": "allow"
+    },
+    "webfetch": "deny",
+    "websearch": "deny",
+    "external_directory": "deny"
+  }
+}
