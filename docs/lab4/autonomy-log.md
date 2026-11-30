@@ -79,3 +79,16 @@
 | Що зробив агент | Створив `src/multimodal/*`, `app/api/multimodal/route.ts`, `app/components/MultimodalPanel.tsx`, `scripts/lab4/make-fixtures.ts`, `scripts/lab4/run-multimodal-eval.ts`, 12 випадків у `docs/lab4/multimodal-cases.jsonl` і `docs/lab4/multimodal.md` |
 | Де і чому я втрутився | 1) Замінив застарілий `gemini-2.5-flash` на `gemini-3.5-flash-lite` і зондуванням перевірив реальний формат відповіді `gemini-3.8-flash-tts` (`audio/wav`) та `gemini-3.5-transcribe`. 2) Виніс константи ліміту в `src/multimodal/limits.ts` без `node:*` імпортів для браузера і сервера. 3) Зчитав фактичні квоти Free Tier в AI Studio (`500 RPD` для `3.5-flash-lite`, `10 RPD` для TTS, `25 RPD` для Transcribe) і після вичерпання `526/500` у `lab3-evals` перемкнув `.env.local` на `Default Gemini Project` |
 | Прийняті докази | `4/4` юніт-тестів `src/multimodal/multimodal.test.ts`, повний `npm test` + `npm run build`, `docs/lab4/traces/step05-multimodal-eval.json`, `docs/lab4/multimodal.md` |
+
+## Сесія 7 · 2026-11-30 (Крок 06 · зміцнення деплою на Vercel: телеметрія Langfuse, вимикач Global Config, стеля Upstash Redis, WAF, захист доступу)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | `Agent-Engineering` (гілки `lab4/step-06` і `lab4/step-06-docs`, продакшн `https://agent-engineering-kappa.vercel.app`) |
+| Інструмент і модель | Google Gemini Free Tier (`gemini-3.5-flash-lite`), Vercel Hobby (`Global Config`, `WAF`, `Deployment Protection`), Upstash Redis Free, Langfuse Cloud EU (`@ai-sdk/otel@1.0.148`, `@opentelemetry/sdk-node@0.300.0`) |
+| Режим дозволів | Локальна розробка на окремих гілках через PR #15 і PR #16; секрети додано вручну у Vercel Dashboard як `Secret`, без передачі значень у git |
+| Ізоляція | Продакшн закрито `Vercel Authentication (All Deployments)`, доступ для перевірки лише через `Shareable Link`; жодних персональних даних |
+| Задача | Реалізувати й перевірити на задеплоєному застосунку телеметрію з `trace_id`, вимикач без деплою, `/api/health` + `/api/ready` без виклику моделі, спільну добову стелю бюджету, WAF Rate Limit і аудит історії git на секрети |
+| Що зробив агент | Створив `src/flags.ts`, `src/budget.ts`, `src/http.ts`, `src/telemetry.ts`, `scripts/harness/with-task-span.ts`, `app/api/ready/route.ts`, оновив `/api/agent`, `/api/health`, `/api/multimodal`, додав 6 юніт-тестів `tests/hardening.test.ts` і зібрав `docs/lab4/hardening.md` |
+| Де і чому я втрутився | 1) У Vercel Global Config створив змінну `GLOBAL_CONFIG` замість `EDGE_CONFIG`, а Upstash Redis — `KV_REST_API_URL`/`KV_REST_API_TOKEN` замість `UPSTASH_REDIS_REST_*` — додали підтримку обох імен у `src/flags.ts` і `src/budget.ts`. 2) Вручну налаштував змінні `Secret`, правило WAF `api-rate-limit` (`15 req / 60s`), `Vercel Authentication` і перемикав `agent-flags` у реальному часі для зняття доказів `503` і `429`. 3) Вручну перевірив трасу `973c8b912e50d9c170e32c138e1e9b25` у Langfuse (вкладені спани + порожні `Input`/`Output`) |
+| Прийняті докази | PR #15 (`f72af24`, `14/14` CI), `docs/lab4/hardening.md`, `docs/lab4/langfuse-prod-trace.jpg`, `docs/lab4/waf-rate-limit.jpg`, `docs/lab4/deployment-protection.jpg`, `docs/lab4/traces/step06-prod-trace.json`, `step06-kill-switch.json`, `step06-budget-cap.json` |

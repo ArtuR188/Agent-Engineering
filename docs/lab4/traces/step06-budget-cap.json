@@ -1,0 +1,18 @@
+{
+    "scenario":  "step06-budget-cap-triggered",
+    "note":  "dailyMaxRequests=1 against existing Upstash Redis counter (\u003e=1) -\u003e /api/ready 503 (budget:false) and /api/agent 429 budget_exhausted",
+    "ready":  {
+                  "at":  "2026-11-30T06:47:34.9438222+02:00",
+                  "method":  "GET",
+                  "path":  "/api/ready",
+                  "status":  503,
+                  "body":  "{\"ok\":false,\"checks\":{\"key\":true,\"flagStore\":true,\"budget\":false},\"budgetReason\":\"requests\"}"
+              },
+    "agent":  {
+                  "at":  "2026-11-30T06:47:35.4518652+02:00",
+                  "method":  "POST",
+                  "path":  "/api/agent",
+                  "status":  429,
+                  "body":  "{\"error\":\"budget_exhausted\",\"reason\":\"requests\",\"counters\":{\"date\":\"2026-11-30\",\"requests\":1,\"inputTokens\":151,\"outputTokens\":17},\"limits\":{\"requests\":1,\"inputTokens\":1000000,\"outputTokens\":200000}}"
+              }
+}
