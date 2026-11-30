@@ -8,7 +8,7 @@ export type FlagReader = (key: string) => Promise<unknown>;
  */
 export async function readEdgeConfigFlag(
   key: string,
-  connectionString: string | undefined = process.env.EDGE_CONFIG,
+  connectionString: string | undefined = process.env.EDGE_CONFIG?.trim() || process.env.GLOBAL_CONFIG?.trim(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<unknown> {
   if (!connectionString || connectionString.trim() === '') {

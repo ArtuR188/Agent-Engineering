@@ -106,6 +106,9 @@ describe('Step 06 hardening: flags, daily budget cap, /api/ready, and task span'
     vi.stubEnv('EDGE_CONFIG', '');
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+    vi.stubEnv('GLOBAL_CONFIG', '');
+    vi.stubEnv('KV_REST_API_URL', '');
+    vi.stubEnv('KV_REST_API_TOKEN', '');
 
     const res = await getReady();
     expect(res.status).toBe(503);

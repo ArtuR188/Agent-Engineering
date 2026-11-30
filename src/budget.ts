@@ -61,8 +61,8 @@ export async function resolveDayLimits(): Promise<DayLimits> {
  * Атомарний інкремент: команда Redis HINCRBY через /pipeline — без втрати запитів під конкурентністю.
  */
 export function createUpstashBudgetStore(
-  restUrl: string | undefined = process.env.UPSTASH_REDIS_REST_URL,
-  restToken: string | undefined = process.env.UPSTASH_REDIS_REST_TOKEN,
+  restUrl: string | undefined = process.env.UPSTASH_REDIS_REST_URL?.trim() || process.env.KV_REST_API_URL?.trim(),
+  restToken: string | undefined = process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || process.env.KV_REST_API_TOKEN?.trim(),
   fetchImpl: typeof fetch = fetch,
 ): BudgetStore {
   const getConfig = () => {
