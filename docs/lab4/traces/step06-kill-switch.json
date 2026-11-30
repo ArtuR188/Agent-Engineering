@@ -1,0 +1,18 @@
+{
+    "scenario":  "step06-kill-switch-no-redeploy",
+    "note":  "Global Config agentEnabled=false without redeploy; /api/ready keeps flagStore=true while /api/agent returns 503 agent_disabled",
+    "ready":  {
+                  "at":  "2026-11-30T06:46:53.5728200+02:00",
+                  "method":  "GET",
+                  "path":  "/api/ready",
+                  "status":  200,
+                  "body":  "{\"ok\":true,\"checks\":{\"key\":true,\"flagStore\":true,\"budget\":true}}"
+              },
+    "agent":  {
+                  "at":  "2026-11-30T06:46:54.9998220+02:00",
+                  "method":  "POST",
+                  "path":  "/api/agent",
+                  "status":  503,
+                  "body":  "{\"error\":\"agent_disabled\"}"
+              }
+}

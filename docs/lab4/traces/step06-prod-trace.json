@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-30",
+  "commit": "f72af24cd2ffba4ecb7141df52b3fd315f0aec92",
+  "production_url": "https://agent-engineering-kappa.vercel.app",
+  "bare_url_health_http_status": 302,
+  "shareable_link_auth_status": 200,
+  "health": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "status": "ok",
+      "commit": "f72af24cd2ffba4ecb7141df52b3fd315f0aec92",
+      "timestamp": "2026-11-30T04:27:46.829Z"
+    }
+  },
+  "ready": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "checks": { "key": true, "flagStore": true, "budget": true }
+    }
+  },
+  "agent_prod_call": {
+    "status": 200,
+    "taskId": "prod-hardening-01",
+    "trace_id": "973c8b912e50d9c170e32c138e1e9b25",
+    "usage": { "inputTokens": 151, "outputTokens": 17, "totalTokens": 168 },
+    "langfuse_screenshot": "docs/lab4/langfuse-prod-trace.jpg",
+    "spans_verified": ["executing api route (app) /api/agent", "invoke_workflow lab4-task", "invoke_agent gemini-3.5-flash-lite", "step 1", "chat gemini-3.5-flash-lite", "getTime", "step 2"],
+    "inputs_outputs_recorded": false
+  },
+  "multimodal_413_mm09": {
+    "payload_bytes": 6869013,
+    "status": 413,
+    "platform_error": "FUNCTION_PAYLOAD_TOO_LARGE",
+    "request_id": "arn1::lp2zn-1796012870090-075d337cf7b1"
+  }
+}
