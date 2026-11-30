@@ -105,3 +105,16 @@
 | Що зробив агент | Написав `scripts/harness/cost.ts`, `scripts/harness/cost-report.ts`, оновив `scripts/harness/run-queue.ts`, додав юніт-тести `tests/harness-cost.test.ts` (4 тести), згенерував `docs/lab4/cost-table.md` і заповнив `docs/lab4/cost.md` |
 | Де і чому я втрутився | 1) Перевірив реальну доступність моделей на Free Tier ключі (`gemini-2.5-*` повернули `404`, `gemini-3.6-flash` вперлася в `20 RPD`). 2) Виправив обробку помилок у `classifyQuotaError`, бо AI SDK не передає `429` у тексті `err.message`, і відокремив повторюваний `5 RPM` від жорсткої стелі `20 RPD`. 3) Перевірив руками, що `cost-report.ts` друкує `не повідомлено (0/6)` замість `0 (0/6)`, і звірив розрахунок `tokens_per_passed` та порівняння на спільних 3 задачах (`t-01, t-02, t-07`) |
 | Прийняті докази | `scripts/harness/cost.ts`, `scripts/harness/cost-report.ts`, `scripts/harness/run-queue.ts`, `tests/harness-cost.test.ts` (`184/184`), `docs/lab4/traces/cost-A-cheap-escalate.jsonl`, `docs/lab4/traces/cost-B-strong.jsonl`, `docs/lab4/cost-table.md`, `docs/lab4/cost.md` |
+
+## Сесія 9 · 2026-11-30 (Крок 08–09 · чисте самовідтворення, виправлення URL та фінальний пакет доказів)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | `Agent-Engineering` (гілка `lab4/step-09-final`) + чистий тимчасовий клон `node-cron` у `%TEMP%` |
+| Інструмент і модель | Локальний прогін без хмарного LLM (`git`, `npm ci`, `vitest`, `gh`) |
+| Режим дозволів | Ізольована тимчасова тека для самовідтворення з автоматичним видаленням після прогону |
+| Ізоляція | Нова порожня тека `%TEMP%\repro-node-cron-*` |
+| Задача | Виконати чисте самовідтворення форка (Кроки 01–02), усунути пошкоджені автоформатуванням URL та заглушки в `docs/lab4/README.md`, заповнити `docs/lab4/repro.md` і закрити фінальний пакет доказів |
+| Що зробив агент | Прогнав клон, `npm ci`, характеризаційні тести (`exit 0`) та відкат `git revert` (`exit 0` / `exit 1`), перегенерував `docs/lab4/README.md` і `docs/lab4/repro.md` |
+| Де і чому я втрутився | Виявив спотворені посилання `[url](url)` у `README.md` після вставки з буфера й незаповнені плейсхолдери `<...>`; зафіксував чесне обмеження про відсутність парної перевірки з одногрупником |
+| Прийняті докази | `docs/lab4/README.md`, `docs/lab4/repro.md`, `docs/lab4/autonomy-log.md` (9 сесій), зелений CI (`184/184`) |
