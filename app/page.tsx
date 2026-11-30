@@ -1,3 +1,5 @@
+import { MultimodalPanel } from './components/MultimodalPanel';
+
 export const COURSE_TITLE = 'Агентна інженерія';
 export const COURSE_SUBTITLE = 'Стартовий шаблон';
 export const TASK_HINT = 'Ваше завдання: додати ендпоінт /api/health';
@@ -35,6 +37,7 @@ export default function HomePage() {
       <p style={{ margin: 0 }}>
         <a href="/api/health">Стан сервісу</a>
       </p>
+      <MultimodalPanel />
     </main>
   );
 }

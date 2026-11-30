@@ -66,3 +66,16 @@
 | Що зробив агент | Створив `src/memory/store.ts`, `src/memory/tool.ts`, `src/memory/memory.test.ts`, `scripts/cite-check.ts`, `scripts/lab4/run-memory-research.ts` та звіт `docs/lab4/memory.md` |
 | Де і чому я втрутився | 1) Виправив типізацію `ToolExecutionOptions` під `ai@7.0.173` і прибрав `answerPreview` із трас (`recordOutputs: false`). 2) Після `429 RESOURCE_EXHAUSTED` (`15 RPM`) додав `safeGenerateText` і паузу 25 с перед звідником. 3) Після обрізання JSON верифікатора на `num_predict: 160` підняв ліміт до `320`, розширив вікно витягу до 12 рядків і додав fail-closed `try/catch`. 4) Прогнав `scripts/cite-check.ts` окремо до верифікатора |
 | Прийняті докази | `6/6` юніт-тестів `src/memory/memory.test.ts`, `docs/lab4/memory/store.jsonl`, `docs/lab4/research-cites.json` (`6/6` підтверджено), `docs/lab4/traces/step04-*.json`, `docs/lab4/memory.md` |
+
+## Сесія 6 · 2026-11-30 (Крок 05 · мультимодальність: FilePart, TTS/Transcribe, 12 власних випадків і UI-ліміт)
+
+| Поле | Значення |
+|---|---|
+| Репозиторій | `Agent-Engineering` (гілка `lab4/step-05`, деплой на Vercel Hobby) |
+| Інструмент і модель | Google Gemini Free Tier: `gemini-3.5-flash-lite` (FilePart: image/PDF), `gemini-3.8-flash-tts` (`generateSpeech`), `gemini-3.5-transcribe` (`transcribe`) |
+| Режим дозволів | Локальна розробка на окремій гілці `lab4/step-05`; білий список MIME та ліміт `3 MB` застосовуються детерміновано у браузері й на сервері до виклику моделі |
+| Ізоляція | Усі тестові файли в `fixtures/` синтетичні й створені локально без жодних персональних даних |
+| Задача | Реалізувати мультимодальний вхід через `FilePart` (без `@deprecated ImagePart`), вихід TTS/Transcribe, клієнтську + серверну перевірку < 4.5 MB та прогнати еталонний набір із 12 власних випадків (`pass^3`) |
+| Що зробив агент | Створив `src/multimodal/*`, `app/api/multimodal/route.ts`, `app/components/MultimodalPanel.tsx`, `scripts/lab4/make-fixtures.ts`, `scripts/lab4/run-multimodal-eval.ts`, 12 випадків у `docs/lab4/multimodal-cases.jsonl` і `docs/lab4/multimodal.md` |
+| Де і чому я втрутився | 1) Замінив застарілий `gemini-2.5-flash` на `gemini-3.5-flash-lite` і зондуванням перевірив реальний формат відповіді `gemini-3.8-flash-tts` (`audio/wav`) та `gemini-3.5-transcribe`. 2) Виніс константи ліміту в `src/multimodal/limits.ts` без `node:*` імпортів для браузера і сервера. 3) Зчитав фактичні квоти Free Tier в AI Studio (`500 RPD` для `3.5-flash-lite`, `10 RPD` для TTS, `25 RPD` для Transcribe) і після вичерпання `526/500` у `lab3-evals` перемкнув `.env.local` на `Default Gemini Project` |
+| Прийняті докази | `4/4` юніт-тестів `src/multimodal/multimodal.test.ts`, повний `npm test` + `npm run build`, `docs/lab4/traces/step05-multimodal-eval.json`, `docs/lab4/multimodal.md` |
